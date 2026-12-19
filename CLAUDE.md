@@ -17,6 +17,13 @@ Bu dosya, bu depoda çalışan her Claude oturumunun uyması gereken kullanıcı
   Kodda komisyon seçeneği/parametresi sunulmaz (Python'da sabit `KOMISYON = 0.0002`).
 - Eski %0.05'lik veriler gereksiz olduğu için 19.12.2026'da silindi; yeniden üretilmez.
 
+## Terimler
+- **m_aort**: aylık ağırlıklı ortalama fiyat; ay başında sıfırlanır, o bara kadarki işlemlerle hesaplanır.
+- **w_aort**: haftalık ağırlıklı ortalama fiyat; hafta başında (Pazartesi) sıfırlanır.
+- AORT = toplam TL hacim / toplam lot (TL hacim yoksa toplam(hlc3 x lot) / toplam lot).
+  Pine: `ta.vwap(hlc3, timeframe.change("M"))` / `ta.vwap(hlc3, timeframe.change("W"))`.
+  Python: `trend_master.aort(df, "M")` / `aort(df, "W")`.
+
 ## Kullanıcı
 - Pine Script ile kod yazıyor, Python öğreniyor. Python kodlarını Türkçe açıklamalı
   ve mümkünse Pine karşılıklarıyla yaz.

@@ -5,8 +5,10 @@
 //  verisini İdeal'den okur ve her hisse-periyot için bir CSV dosyası yazar:
 //      C:\iDeal\Aktarim\THYAO_30.csv, THYAO_60.csv, ...
 //  CSV formatı (Python'daki trend_master.py doğrudan okur):
-//      time,open,high,low,close
-//      2020-01-02 10:00,15.08,15.12,15.01,15.10
+//      time,open,high,low,close,lot,hacim
+//      2020-01-02 10:00,15.08,15.12,15.01,15.10,1250000,18850000
+//  lot = işlem gören hisse adedi, hacim = TL hacim. m_aort / w_aort (aylık /
+//  haftalık ağırlıklı ortalama) hesabı için gerekir: AORT = toplam TL / toplam lot.
 //
 //  Kullanım:
 //    1) İdeal > Sistem Editörü > Yeni Sistem: bu kodu yapıştırın.
@@ -22,6 +24,8 @@
 //  NOT: Bu kod burada İdeal'de derlenemedi. Sembol öneki (IMKBH'), periyot
 //  kodları ve Sistem.GrafikVerileriniOku / Sistem.GrafikFiyatOku isimleri
 //  sürümünüzde farklıysa ilgili satırları uyarlayın. Hata mesajları log'a yazılır.
+//  "Lot" ya da "Hacim" alanı okunamazsa o sütun boş yazılır, log'da "YOK" görünür.
+//  İkisinden biri yeterli; ikisi de varsa AORT tam olarak (TL / lot) hesaplanır.
 // =====================================================================
 
 string Klasor = "C:\\iDeal\\Aktarim\\";
@@ -36,7 +40,7 @@ string[] Periyotlar = { "30", "60", "90", "120", "180", "240" };
 var Inv = System.Globalization.CultureInfo.InvariantCulture;   // ondalık ayırıcı nokta olsun
 System.IO.Directory.CreateDirectory(Klasor);
 var Log = new System.Text.StringBuilder();
-Log.AppendLine("sembol;periyot;durum;bar_sayisi;ilk_bar;son_bar");
+Log.AppendLine("sembol;periyot;durum;bar_sayisi;ilk_bar;son_bar;lot;hacim");
 
 foreach (string Sembol in Semboller)
 {
@@ -54,9 +58,12 @@ foreach (string Sembol in Semboller)
             var H = Sistem.GrafikFiyatOku(V, "Yuksek");
             var L = Sistem.GrafikFiyatOku(V, "Dusuk");
             var C = Sistem.GrafikFiyatOku(V, "Kapanis");
+            List<float> Lot = null, Hac = null;                 // okunamazsa boş kalır
+            try { Lot = Sistem.GrafikFiyatOku(V, "Lot"); } catch { }
+            try { Hac = Sistem.GrafikFiyatOku(V, "Hacim"); } catch { }
 
             var Sb = new System.Text.StringBuilder();
-            Sb.AppendLine("time,open,high,low,close");
+            Sb.AppendLine("time,open,high,low,close,lot,hacim");
             int Yazilan = 0;
             DateTime Ilk = DateTime.MinValue;
             for (int i = 0; i < V.Count; i++)
@@ -65,13 +72,16 @@ foreach (string Sembol in Semboller)
                 if (Yazilan == 0) Ilk = V[i].Date;
                 Sb.AppendLine(V[i].Date.ToString("yyyy-MM-dd HH:mm", Inv) + "," +
                               O[i].ToString(Inv) + "," + H[i].ToString(Inv) + "," +
-                              L[i].ToString(Inv) + "," + C[i].ToString(Inv));
+                              L[i].ToString(Inv) + "," + C[i].ToString(Inv) + "," +
+                              (Lot != null ? Lot[i].ToString(Inv) : "") + "," +
+                              (Hac != null ? Hac[i].ToString(Inv) : ""));
                 Yazilan++;
             }
             System.IO.File.WriteAllText(Klasor + Sembol + "_" + Periyot + ".csv", Sb.ToString());
             Log.AppendLine(Sembol + ";" + Periyot + ";OK;" + Yazilan + ";" +
                            Ilk.ToString("yyyy-MM-dd HH:mm", Inv) + ";" +
-                           V[V.Count - 1].Date.ToString("yyyy-MM-dd HH:mm", Inv));
+                           V[V.Count - 1].Date.ToString("yyyy-MM-dd HH:mm", Inv) + ";" +
+                           (Lot != null ? "OK" : "YOK") + ";" + (Hac != null ? "OK" : "YOK"));
         }
         catch (Exception Ex)
         {

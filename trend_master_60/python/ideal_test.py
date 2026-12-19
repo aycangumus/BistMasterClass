@@ -11,7 +11,13 @@ Klasör yapısı (varsayılan: trend_master_60/data/ideal/):
     - Bir periyodun dosyası yoksa 30 dk dosyasından üretilir (örn. 90 = 3 x 30 dk).
     - En azından her hissenin *_30.csv dosyası olmalı.
 
-Test kuralları (önceki testle aynı):
+AORT alış filtresi (sadece alışa ek şart, satış değişmez):
+    - yok    : orijinal strateji
+    - m_aort : AL sinyali + kapanış > aylık ağırlıklı ortalama (ay başında sıfırlanır)
+    - w_aort : AL sinyali + kapanış > haftalık ağırlıklı ortalama (hafta başında sıfırlanır)
+    AORT için CSV'de 'lot' ve/veya 'hacim' sütunu gerekir (VeriAktar_BIST30.cs yazar).
+
+Test kuralları:
     - Göstergeler tüm veride hesaplanır (2019 sonu ısınma payı), işlemler
       --baslangic tarihinden itibaren açılır.
     - Sinyal bar kapanışında, işlem bir sonraki barın açılışında.
@@ -34,6 +40,7 @@ from trend_master import backtest, load_csv, resample_session, trend_master
 
 ROOT = Path(__file__).resolve().parent.parent
 PERIYOTLAR = [30, 60, 90, 120, 180, 240]
+FILTRELER = {"yok": None, "m_aort": "M", "w_aort": "W"}   # ad -> trend_master(aort_filtre=...)
 CAPITAL = 100_000.0
 
 
@@ -54,8 +61,8 @@ def periyot_verisi(klasor: Path, sembol: str, periyot: int) -> tuple[pd.DataFram
 # ----------------------------------------------------------------------
 # Tek hisse x tek periyot testi
 # ----------------------------------------------------------------------
-def test_et(df: pd.DataFrame, baslangic: pd.Timestamp) -> dict:
-    sig = trend_master(df)                                  # göstergeler tüm veride
+def test_et(df: pd.DataFrame, baslangic: pd.Timestamp, aort_filtre: str | None) -> dict:
+    sig = trend_master(df, aort_filtre=aort_filtre)         # göstergeler tüm veride
     sig = sig[sig["time"] >= baslangic].reset_index(drop=True)   # işlemler başlangıçtan
     r = backtest(sig, capital=CAPITAL)   # komisyon sabit %0.02 / yön
     kapali = [t.pnl for t in r.trades if t.pnl is not None]
@@ -81,9 +88,10 @@ def ozetle(df: pd.DataFrame) -> pd.DataFrame:
     yil = (df["son_bar"] - df["ilk_bar"]).dt.days / 365.25
     df["yillik_%"] = 100 * ((1 + df[g_col] / 100) ** (1 / yil) - 1)
     df["al_tut_farki"] = df[g_col] - df["al_tut_%"]
-    en_iyi = df.loc[df.groupby("sembol")[g_col].idxmax(), "periyot"].value_counts()
+    en_iyi = (df.loc[df.groupby(["filtre", "sembol"])[g_col].idxmax()]
+              .groupby(["filtre", "periyot"]).size())      # her filtrede, periyot kaç hissede en iyi
 
-    g = df.groupby("periyot")
+    g = df.groupby(["filtre", "periyot"])
     ozet = pd.DataFrame({"esit_agirlik_portfoy_%": g[g_col].mean()})
     ozet["medyan_getiri_%"] = g[g_col].median()
     ozet["medyan_yillik_%"] = g["yillik_%"].median()
@@ -98,6 +106,26 @@ def ozetle(df: pd.DataFrame) -> pd.DataFrame:
     ozet["hisse_sayisi"] = g["sembol"].count()
     ozet["en_iyi_oldugu_hisse"] = ozet["en_iyi_oldugu_hisse"].fillna(0).astype(int)
     return ozet.round(2)
+
+
+def aort_karsilastir(df: pd.DataFrame) -> pd.DataFrame:
+    """Her periyotta: filtresiz / m_aort / w_aort getirisi ve filtrenin kaç hissede getiriyi artırdığı."""
+    getiri = df.pivot_table(index=["periyot", "sembol"], columns="filtre", values="getiri_%")
+    dusus = df.pivot_table(index=["periyot", "sembol"], columns="filtre", values="max_dusus_%")
+    islem = df.pivot_table(index=["periyot", "sembol"], columns="filtre", values="islem")
+    g = getiri.groupby(level="periyot")
+    tablo = {}
+    for f in [f for f in FILTRELER if f in getiri.columns]:
+        tablo[f"{f}_esit_agirlik_%"] = g[f].mean()
+        tablo[f"{f}_medyan_%"] = g[f].median()
+        tablo[f"{f}_medyan_max_dusus_%"] = dusus[f].groupby(level="periyot").median()
+        tablo[f"{f}_ort_islem"] = islem[f].groupby(level="periyot").mean()
+        if f != "yok" and "yok" in getiri.columns:
+            fark = (getiri[f] - getiri["yok"]).groupby(level="periyot")
+            tablo[f"{f}_getiriyi_artirdigi_hisse"] = fark.apply(lambda x: int((x > 0).sum()))
+            tablo[f"{f}_medyan_fark_puan"] = fark.median()
+    tablo["hisse_sayisi"] = g["yok"].count() if "yok" in getiri.columns else g.size()
+    return pd.DataFrame(tablo).round(2)
 
 
 def main() -> None:
@@ -122,19 +150,28 @@ def main() -> None:
             if df is None or len(df) < 100:
                 continue
             bas = pd.Timestamp(a.baslangic, tz=df["time"].dt.tz)
-            satirlar.append({"sembol": sembol, "periyot": p, "kaynak": kaynak,
-                             **test_et(df, bas)})
+            hacim_var = any(c in df.columns and df[c].notna().any() for c in ("lot", "hacim"))
+            for ad, kod in FILTRELER.items():
+                if kod and not hacim_var:                   # AORT için hacim şart
+                    continue
+                satirlar.append({"sembol": sembol, "periyot": p, "filtre": ad, "kaynak": kaynak,
+                                 **test_et(df, bas, kod)})
         print(f"  {sembol} tamam")
 
     sonuc = pd.DataFrame(satirlar)
+    if set(sonuc["filtre"]) == {"yok"}:
+        print("UYARI: CSV'lerde hacim (lot/hacim) yok, AORT filtreleri test edilemedi. "
+              "VeriAktar_BIST30.cs'in güncel sürümüyle yeniden aktarın.")
     ozet = ozetle(sonuc)
-    pivot = sonuc.pivot(index="sembol", columns="periyot", values="getiri_%").round(0)
-    pivot["en_iyi_periyot"] = pivot.idxmax(axis=1)
+    karsilastirma = aort_karsilastir(sonuc)
+    pivot = sonuc.pivot(index="sembol", columns=["filtre", "periyot"], values="getiri_%").round(0)
+    pivot["en_iyi"] = pivot.idxmax(axis=1).map(lambda x: f"{x[0]}/{x[1]}")
 
     sonuc.assign(ilk_bar=sonuc["ilk_bar"].dt.strftime("%Y-%m-%d %H:%M"),
                  son_bar=sonuc["son_bar"].dt.strftime("%Y-%m-%d %H:%M")).round(2).to_csv(
         cikti / "tum_sonuclar.csv", index=False)
     ozet.to_csv(cikti / "periyot_ozet.csv")
+    karsilastirma.to_csv(cikti / "aort_karsilastirma.csv")
     pivot.to_csv(cikti / "hisse_bazinda_en_iyi.csv")
     pd.DataFrame(kaynaklar).to_csv(cikti / "veri_kaynaklari.csv", index=False)
 
@@ -142,9 +179,11 @@ def main() -> None:
     print(f"\n=== VERİ: {len(semboller)} hisse, {sonuc['ilk_bar'].min():%Y-%m-%d} -> {sonuc['son_bar'].max():%Y-%m-%d} ===")
     print(pd.DataFrame(kaynaklar).pivot(index="sembol", columns="periyot", values="kaynak")
           .apply(pd.Series.value_counts).fillna(0).astype(int).to_string())
-    print(f"\n=== PERİYOT ÖZETİ (sadece long, komisyon %0.02 / yön) ===")
+    print(f"\n=== AORT ALIŞ FİLTRESİ KARŞILAŞTIRMASI (sadece long, komisyon %0.02 / yön) ===")
+    print(karsilastirma.T.to_string())
+    print(f"\n=== FİLTRE x PERİYOT ÖZETİ ===")
     print(ozet.T.to_string())
-    print("\n=== HİSSE x PERİYOT TOPLAM GETİRİ % ===")
+    print("\n=== HİSSE x (FİLTRE/PERİYOT) TOPLAM GETİRİ % ===")
     print(pivot.to_string())
 
 

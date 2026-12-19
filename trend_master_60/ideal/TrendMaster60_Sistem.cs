@@ -7,6 +7,10 @@
 //    AL  : Kapanış, Üst Bandı (KAMA + ATR*Çarpan) yukarı keserse
 //    SAT : Kapanış, Alt Bandı (KAMA - ATR*Çarpan) aşağı keserse
 //    Aynı yönde art arda sinyal üretilmez (trendStatus filtresi).
+//    AORT filtresi (isteğe bağlı, SADECE alışa ek şart; satış değişmez):
+//      AortFiltre = 1 -> AL için ayrıca Kapanış > m_aort (aylık ağırlıklı ortalama)
+//      AortFiltre = 2 -> AL için ayrıca Kapanış > w_aort (haftalık ağırlıklı ortalama)
+//      AORT ay/hafta başında sıfırlanır, o bara kadarki işlemleri kullanır.
 //
 //  Kullanım:
 //    1) İdeal > Sistem Editörü > Yeni Sistem, bu kodu yapıştırın.
@@ -25,6 +29,7 @@ int   KamaLen    = 21;     // Hassasiyet
 int   AtrLen     = 14;     // Volatilite Periyodu
 float Mult       = 2.0f;   // Dinamik Bant Çarpanı
 bool  SadeceLong = true;   // true: AL / F (kapat)   false: AL / SAT (ters işlem)
+int   AortFiltre = 0;      // 0: filtre yok   1: Kapanış > m_aort   2: Kapanış > w_aort
 
 // --- Fiyat Serileri ---
 var V = Sistem.GrafikVerileri;               // grafikteki barlar (VeriAktar_BIST30.cs ile aynı yöntem)
@@ -88,6 +93,36 @@ for (int i = 0; i < Sistem.BarSayisi; i++)
     Alt[i] = Kama[i] - Atr[i] * Mult;
 }
 
+// --- AORT (ağırlıklı ortalama): m_aort aylık, w_aort haftalık ---
+// AORT = dönem başından bu bara kadar toplam(tipik fiyat x lot) / toplam(lot)
+// Pine karşılığı: ta.vwap(hlc3, timeframe.change("M")) / ta.vwap(hlc3, timeframe.change("W"))
+// (Python testi TL hacim de varsa tam BIST tanımını, toplam TL / toplam lot, kullanır; fark çok küçük.)
+var Aort = Sistem.Liste(0);
+if (AortFiltre > 0)
+{
+    var Lot = Sistem.GrafikFiyatOku(V, "Lot");   // sürümünüzde yoksa "Hacim" yazın
+    double Pay = 0, Payda = 0;                   // double: büyük toplamlar için
+    for (int i = 0; i < Sistem.BarSayisi; i++)
+    {
+        DateTime T = V[i].Date;
+        bool YeniDonem = (i == 0);
+        if (i > 0)
+        {
+            DateTime T0 = V[i - 1].Date;
+            if (AortFiltre == 1)                 // ay değişti mi?
+                YeniDonem = T.Month != T0.Month || T.Year != T0.Year;
+            else                                 // hafta değişti mi? (Pazartesi başlangıç)
+                YeniDonem = T.Date.AddDays(-(((int)T.DayOfWeek + 6) % 7)) !=
+                            T0.Date.AddDays(-(((int)T0.DayOfWeek + 6) % 7));
+        }
+        if (YeniDonem) { Pay = 0; Payda = 0; }
+        double Tipik = (H[i] + L[i] + C[i]) / 3.0;
+        Pay   += Tipik * Lot[i];
+        Payda += Lot[i];
+        Aort[i] = Payda > 0 ? (float)(Pay / Payda) : C[i];
+    }
+}
+
 // --- SİNYAL MANTIĞI ---
 int    TrendDurum = 0;     // 1: AL trendi, -1: SAT trendi
 string SonYon     = "";
@@ -97,7 +132,8 @@ for (int i = AtrLen; i < Sistem.BarSayisi; i++)
     bool UstuKesti  = C[i] > Ust[i] && C[i - 1] <= Ust[i - 1];   // ta.crossover
     bool AltiKesti  = C[i] < Alt[i] && C[i - 1] >= Alt[i - 1];   // ta.crossunder
 
-    bool AlSinyal  = UstuKesti && TrendDurum != 1;
+    bool AortOk    = AortFiltre == 0 || C[i] > Aort[i];               // sadece alış için
+    bool AlSinyal  = UstuKesti && TrendDurum != 1 && AortOk;
     bool SatSinyal = AltiKesti && TrendDurum != -1;
 
     string Sinyal = "";
@@ -126,3 +162,8 @@ Sistem.Cizgiler[1].Deger    = Ust;
 Sistem.Cizgiler[1].Aciklama = "Üst Sınır";
 Sistem.Cizgiler[2].Deger    = Alt;
 Sistem.Cizgiler[2].Aciklama = "Alt Sınır";
+if (AortFiltre > 0)
+{
+    Sistem.Cizgiler[3].Deger    = Aort;
+    Sistem.Cizgiler[3].Aciklama = AortFiltre == 1 ? "m_aort (aylık)" : "w_aort (haftalık)";
+}

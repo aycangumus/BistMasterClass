@@ -5,6 +5,7 @@ kamaLen  = input.int(21, "Hassasiyet")
 atrLen   = input.int(14, "Volatilite Periyodu")
 mult     = input.float(2.0, "Dinamik Bant Çarpanı")
 longOnly = input.bool(true, "Sadece Long (BIST spot)")
+aortFiltre = input.string("Yok", "Alış filtresi (AORT)", options=["Yok", "m_aort (aylık)", "w_aort (haftalık)"])
 
 mom = math.abs(close - close[kamaLen])
 volatility = 0.0
@@ -21,8 +22,13 @@ atrValue  = ta.atr(atrLen)
 upperBand = kama + (atrValue * mult)
 lowerBand = kama - (atrValue * mult)
 
+// Ağırlıklı ortalama: ay / hafta başında sıfırlanır
+m_aort = ta.vwap(hlc3, timeframe.change("M"))
+w_aort = ta.vwap(hlc3, timeframe.change("W"))
+aortOk = aortFiltre == "Yok" ? true : aortFiltre == "m_aort (aylık)" ? close > m_aort : close > w_aort
+
 var int trendStatus = 0
-buySignal  = ta.crossover(close, upperBand) and trendStatus != 1
+buySignal  = ta.crossover(close, upperBand) and trendStatus != 1 and aortOk   // filtre sadece alışta
 sellSignal = ta.crossunder(close, lowerBand) and trendStatus != -1
 if buySignal
     trendStatus := 1
@@ -40,3 +46,4 @@ if sellSignal
 plot(kama, "Trend Çizgisi", color=color.new(color.gray, 50), linewidth=2)
 plot(upperBand, "Üst Sınır", color=color.new(color.teal, 85))
 plot(lowerBand, "Alt Sınır", color=color.new(color.maroon, 85))
+plot(aortFiltre == "m_aort (aylık)" ? m_aort : aortFiltre == "w_aort (haftalık)" ? w_aort : na, "AORT", color=color.orange)

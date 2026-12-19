@@ -9,6 +9,7 @@ backtest yapmak hem de Python öğrenmek.
 Kullanım (komut satırı):
     python trend_master.py veri.csv                 # tek dosya
     python trend_master.py veri_30dk.csv --resample 3   # 30dk -> 90dk
+    python trend_master.py veri_60dk.csv --aort M       # alış şartı: kapanış > m_aort
 
 CSV formatı (İdeal dışa aktarımı):
     time,open,high,low,close[,volume]
@@ -52,12 +53,17 @@ def load_csv(path: str) -> pd.DataFrame:
     # Türkçe sütun adları gelirse (İdeal dışa aktarımı) İngilizceye çevir
     tr = {"tarih": "time", "date": "time", "acilis": "open", "açılış": "open", "yuksek": "high",
           "yüksek": "high", "dusuk": "low", "düşük": "low", "kapanis": "close",
-          "kapanış": "close", "hacim": "volume"}
+          "kapanış": "close", "tutar": "hacim"}
     df = df.rename(columns={k: v for k, v in tr.items() if k in df.columns})
+    if "volume" in df.columns and "lot" not in df.columns:  # genel CSV: volume = lot
+        df = df.rename(columns={"volume": "lot"})
+    # lot  : işlem gören hisse adedi
+    # hacim: TL hacim (İdeal'deki "Hacim"). İkisi de varsa AORT = toplam TL / toplam lot.
 
-    for col in ["open", "high", "low", "close"]:
-        if not pd.api.types.is_numeric_dtype(df[col]):    # "15,08" -> 15.08
-            df[col] = pd.to_numeric(df[col].astype(str).str.replace(",", ".", regex=False))
+    for col in ["open", "high", "low", "close", "lot", "hacim"]:
+        if col in df.columns and not pd.api.types.is_numeric_dtype(df[col]):   # "15,08" -> 15.08
+            df[col] = pd.to_numeric(df[col].astype(str).str.replace(",", ".", regex=False),
+                                    errors="coerce")
 
     if pd.api.types.is_numeric_dtype(df["time"]):
         df["time"] = pd.to_datetime(df["time"], unit="s", utc=True)
@@ -79,10 +85,12 @@ def resample_session(df: pd.DataFrame, factor: int) -> pd.DataFrame:
     day = df["time"].dt.date
     df["_grp"] = df.groupby(day).cumcount() // factor
     df["_day"] = day
-    agg = df.groupby(["_day", "_grp"], sort=True).agg(
-        time=("time", "first"), open=("open", "first"), high=("high", "max"),
-        low=("low", "min"), close=("close", "last"),
-    )
+    kurallar = dict(time=("time", "first"), open=("open", "first"), high=("high", "max"),
+                    low=("low", "min"), close=("close", "last"))
+    for col in ("lot", "hacim"):                            # hacimler toplanır
+        if col in df.columns:
+            kurallar[col] = (col, "sum")
+    agg = df.groupby(["_day", "_grp"], sort=True).agg(**kurallar)
     return agg.reset_index(drop=True)
 
 
@@ -104,8 +112,50 @@ def atr_wilder(high: pd.Series, low: pd.Series, close: pd.Series, length: int) -
     return pd.Series(atr, index=close.index)
 
 
-def trend_master(df: pd.DataFrame, kama_len: int = 21, atr_len: int = 14, mult: float = 2.0) -> pd.DataFrame:
-    """KAMA + ATR bantlarını ve AL/SAT sinyallerini hesaplar (Pine ile birebir)."""
+def aort(df: pd.DataFrame, donem: str) -> pd.Series:
+    """
+    Ağırlıklı ortalama fiyat (AORT), her ay ("M") ya da hafta ("W") başında sıfırlanır.
+      m_aort = aort(df, "M")   w_aort = aort(df, "W")
+    Pine karşılığı:  m_aort = ta.vwap(hlc3, timeframe.change("M"))
+                     w_aort = ta.vwap(hlc3, timeframe.change("W"))
+    Her bar, o bara kadarki (bar dahil) işlemleri kullanır, ileriye bakmaz.
+      - lot ve TL hacim varsa: AORT = toplam TL hacim / toplam lot (BIST'in AORT tanımı)
+      - sadece biri varsa:      AORT = toplam(hlc3 x hacim) / toplam(hacim)  (Pine ta.vwap gibi)
+    """
+    t = df["time"]
+    if t.dt.tz is not None:
+        t = t.dt.tz_localize(None)
+    anahtar = t.dt.to_period(donem)                        # ay ya da hafta (Pzt-Paz)
+    hlc3 = (df["high"] + df["low"] + df["close"]) / 3
+
+    lot = df["lot"] if "lot" in df.columns else None
+    tl = df["hacim"] if "hacim" in df.columns else None
+    if lot is not None and tl is not None and lot.notna().any() and tl.notna().any():
+        # TL/lot gerçekten fiyat gibi mi? (barın düşük-yüksek aralığında mı)
+        oran = tl / lot.where(lot > 0)
+        icinde = (oran >= df["low"] * 0.99) & (oran <= df["high"] * 1.01)
+        if icinde[oran.notna()].mean() > 0.9:
+            pay, payda = tl, lot
+        else:
+            pay, payda = hlc3 * lot, lot
+    elif lot is not None or tl is not None:
+        w = lot if lot is not None else tl
+        pay, payda = hlc3 * w, w
+    else:
+        raise ValueError("AORT için hacim gerekli: CSV'de 'lot' ya da 'hacim' sütunu yok.")
+
+    pay, payda = pay.fillna(0), payda.fillna(0)
+    sonuc = pay.groupby(anahtar).cumsum() / payda.groupby(anahtar).cumsum()
+    return sonuc.where(np.isfinite(sonuc))                  # hacim 0 ise NaN
+
+
+def trend_master(df: pd.DataFrame, kama_len: int = 21, atr_len: int = 14, mult: float = 2.0,
+                 aort_filtre: str | None = None) -> pd.DataFrame:
+    """
+    KAMA + ATR bantlarını ve AL/SAT sinyallerini hesaplar (Pine ile birebir).
+    aort_filtre: None = filtre yok, "M" = kapanış > m_aort, "W" = kapanış > w_aort.
+                 Filtre SADECE alışa uygulanır; satış sinyali değişmez.
+    """
     out = df.copy()
     close = out["close"]
 
@@ -133,12 +183,19 @@ def trend_master(df: pd.DataFrame, kama_len: int = 21, atr_len: int = 14, mult: 
     # --- Sinyal mantığı (trendStatus filtresi döngü ister) ---
     cross_up = (close > out["upper"]) & (close.shift(1) <= out["upper"].shift(1))
     cross_dn = (close < out["lower"]) & (close.shift(1) >= out["lower"].shift(1))
+    # AORT filtresi (Pine: aortOk = close > m_aort). NaN ise geçmez.
+    if aort_filtre:
+        out["aort"] = aort(out, aort_filtre)
+        ok_arr = (close > out["aort"]).to_numpy()
+    else:
+        ok_arr = np.ones(len(out), dtype=bool)
+
     up_arr, dn_arr = cross_up.to_numpy(), cross_dn.to_numpy()
     buy = np.zeros(len(out), dtype=bool)
     sell = np.zeros(len(out), dtype=bool)
     trend_status = 0
     for i in range(len(out)):
-        b = up_arr[i] and trend_status != 1
+        b = up_arr[i] and trend_status != 1 and ok_arr[i]   # sadece alışa ek şart
         s_ = dn_arr[i] and trend_status != -1
         if b:
             trend_status = 1
@@ -256,6 +313,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description="Trend Master 60 backtest")
     p.add_argument("csv", help="OHLC verisi (time,open,high,low,close)")
     p.add_argument("--resample", type=int, default=1, help="Barları N'li grupla (30dk*3 = 90dk)")
+    p.add_argument("--aort", choices=["M", "W"], help="Alış filtresi: M = kapanış > m_aort, W = kapanış > w_aort")
     p.add_argument("--start", default="2020-01-01", help="Başlangıç tarihi")
     p.add_argument("--trades", action="store_true", help="İşlem listesini yazdır")
     a = p.parse_args()
@@ -266,7 +324,7 @@ def main() -> None:
     if a.resample > 1:
         df = resample_session(df, a.resample)
 
-    sig = trend_master(df)
+    sig = trend_master(df, aort_filtre=a.aort)
     res = backtest(sig)
     print(f"{len(df)} bar  {df['time'].iloc[0]} -> {df['time'].iloc[-1]}")
     for k, v in res.summary(100_000).items():

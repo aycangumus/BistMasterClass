@@ -24,7 +24,17 @@ stratejisinin BIST 30 hisselerinde **30 / 60 / 90 / 120 / 180 / 240 dakikalık**
    python python/ideal_test.py                    # komisyon %0.02 / yön, başlangıç 2020-01-01
    ```
    Sonuçlar `results/ideal/` klasörüne yazılır: `periyot_ozet.csv`, `tum_sonuclar.csv`,
-   `hisse_bazinda_en_iyi.csv` ve `veri_kaynaklari.csv` (hangi periyot İdeal'den, hangisi 30 dk'dan).
+   `hisse_bazinda_en_iyi.csv`, `aort_karsilastirma.csv` ve `veri_kaynaklari.csv` (hangi periyot İdeal'den, hangisi 30 dk'dan).
+
+**AORT alış filtresi:** Test her hisse-periyot için üç kez yapılır:
+- `yok`: orijinal strateji.
+- `m_aort`: AL sinyaline ek olarak kapanış > aylık ağırlıklı ortalama.
+- `w_aort`: AL sinyaline ek olarak kapanış > haftalık ağırlıklı ortalama.
+
+Filtre **sadece alışa** uygulanır, satış değişmez. Karşılaştırma `results/ideal/aort_karsilastirma.csv`
+dosyasında: her periyotta üç seçeneğin getirisi, düşüşü, işlem sayısı ve filtrenin kaç hissede
+getiriyi artırdığı. AORT için CSV'lerde `lot` ve/veya `hacim` sütunu gerekir
+(güncel `VeriAktar_BIST30.cs` bunları yazar).
 
 Test kuralları: göstergeler 2019 sonundan itibaren ısınır, işlemler
 01.01.2020'den itibaren açılır. Sinyal bar kapanışında, işlem bir sonraki bar açılışında.
@@ -36,8 +46,8 @@ Sermayenin %100'ü, sadece long, komisyon her yönde %0.02 (sabit, kodda değiş
 
 | Dosya | Açıklama |
 |---|---|
-| `ideal/TrendMaster60_Sistem.cs` | **İdeal** sistem kodu (C#). AL / F (kapat), isteğe bağlı AL / SAT |
-| `ideal/VeriAktar_BIST30.cs` | **İdeal** veri aktarımı: 30 hisse x 6 periyot -> CSV |
+| `ideal/TrendMaster60_Sistem.cs` | **İdeal** sistem kodu (C#). AL / F (kapat), isteğe bağlı AL / SAT. `AortFiltre`: 0 yok, 1 m_aort, 2 w_aort |
+| `ideal/VeriAktar_BIST30.cs` | **İdeal** veri aktarımı: 30 hisse x 6 periyot -> CSV (OHLC + lot + TL hacim) |
 | `python/ideal_test.py` | İdeal CSV'leriyle 6 periyot testi ve karşılaştırma |
 | `data/ideal/` | İdeal'den aktarılan CSV'ler (siz koyacaksınız) |
 | `results/ideal/` | İdeal verisiyle test sonuçları |
@@ -57,8 +67,9 @@ Sermayenin %100'ü, sadece long, komisyon her yönde %0.02 (sabit, kodda değiş
 ### Python ile çalıştırma
 ```bash
 pip install pandas numpy
-python python/ideal_test.py                                         # 30 hisse x 6 periyot (İdeal verisi)
+python python/ideal_test.py                                         # 30 hisse x 6 periyot x 3 filtre (İdeal verisi)
 python python/trend_master.py data/ideal/THYAO_60.csv                # tek hisse, tek periyot
+python python/trend_master.py data/ideal/THYAO_60.csv --aort M       # alış şartı: kapanış > m_aort
 python python/trend_master.py data/ideal/THYAO_30.csv --resample 3 --trades   # 30 dk -> 90 dk, işlem listesi
 ```
 

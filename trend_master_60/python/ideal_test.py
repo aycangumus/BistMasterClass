@@ -35,7 +35,6 @@ from trend_master import backtest, load_csv, resample_session, trend_master
 ROOT = Path(__file__).resolve().parent.parent
 PERIYOTLAR = [30, 60, 90, 120, 180, 240]
 CAPITAL = 100_000.0
-KOMISYON = 0.02          # her yön %0.02 (onbinde 2), kullanıcının gerçek komisyonu
 
 
 # ----------------------------------------------------------------------
@@ -58,7 +57,7 @@ def periyot_verisi(klasor: Path, sembol: str, periyot: int) -> tuple[pd.DataFram
 def test_et(df: pd.DataFrame, baslangic: pd.Timestamp) -> dict:
     sig = trend_master(df)                                  # göstergeler tüm veride
     sig = sig[sig["time"] >= baslangic].reset_index(drop=True)   # işlemler başlangıçtan
-    r = backtest(sig, capital=CAPITAL, commission=KOMISYON / 100)
+    r = backtest(sig, capital=CAPITAL)   # komisyon sabit %0.02 / yön
     kapali = [t.pnl for t in r.trades if t.pnl is not None]
     kazanc = sum(p for p in kapali if p > 0)
     kayip = -sum(p for p in kapali if p <= 0)
@@ -143,7 +142,7 @@ def main() -> None:
     print(f"\n=== VERİ: {len(semboller)} hisse, {sonuc['ilk_bar'].min():%Y-%m-%d} -> {sonuc['son_bar'].max():%Y-%m-%d} ===")
     print(pd.DataFrame(kaynaklar).pivot(index="sembol", columns="periyot", values="kaynak")
           .apply(pd.Series.value_counts).fillna(0).astype(int).to_string())
-    print(f"\n=== PERİYOT ÖZETİ (sadece long, komisyon %{KOMISYON} / yön) ===")
+    print(f"\n=== PERİYOT ÖZETİ (sadece long, komisyon %0.02 / yön) ===")
     print(ozet.T.to_string())
     print("\n=== HİSSE x PERİYOT TOPLAM GETİRİ % ===")
     print(pivot.to_string())

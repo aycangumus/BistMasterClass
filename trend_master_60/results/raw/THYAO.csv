@@ -1,0 +1,2 @@
+symbol,tf_min,tf_param,bt_from,bt_to,trade_from,total_trades,net_profit,net_profit_pct,open_pl,total_open_trades,buy_hold_pct,max_dd_pct,win_rate,profit_factor,sharpe,commission_paid,avg_bars_in_trade
+THYAO,30,30m,2020-01-02T06:30:00Z,2026-12-17T15:00:00Z,2020-01-09T07:00:00Z,267,1286884.49725,12.8688449725,0,0,22.64014,0.262080697678306,0.40074906367041196,1.4727015048854453,0.34637200293746034,210741.50274999996,67.44194756554307

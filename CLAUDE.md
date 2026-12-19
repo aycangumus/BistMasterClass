@@ -13,7 +13,8 @@ Bu dosya, bu depoda çalışan her Claude oturumunun uyması gereken kullanıcı
   için kullanılmaz.
 
 ## İşlem maliyeti
-- Komisyon: alışta %0.02, satışta %0.02 (onbinde 2, her yön). Testlerde varsayılan bu.
+- Komisyon: alışta %0.02, satışta %0.02 (onbinde 2, her yön). **Testler sadece bu oranla
+  yapılır.** Kullanıcı istemedikçe başka komisyon senaryosu / duyarlılık testi koşma.
 
 ## Kullanıcı
 - Pine Script ile kod yazıyor, Python öğreniyor. Python kodlarını Türkçe açıklamalı

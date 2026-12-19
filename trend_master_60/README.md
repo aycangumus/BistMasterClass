@@ -21,16 +21,14 @@ stratejisinin BIST 30 hisselerinde **30 / 60 / 90 / 120 / 180 / 240 dakikalık**
 2. **CSV'leri depoya koyun:** `trend_master_60/data/ideal/` klasörüne.
 3. **Testi çalıştırın:**
    ```bash
-   python python/ideal_test.py                    # komisyon %0.02, başlangıç 2020-01-01
-   python python/ideal_test.py --komisyon 0.05    # başka komisyonla
+   python python/ideal_test.py                    # komisyon %0.02 / yön, başlangıç 2020-01-01
    ```
    Sonuçlar `results/ideal/` klasörüne yazılır: `periyot_ozet.csv`, `tum_sonuclar.csv`,
    `hisse_bazinda_en_iyi.csv` ve `veri_kaynaklari.csv` (hangi periyot İdeal'den, hangisi 30 dk'dan).
 
 Test kuralları önceki testle aynı: göstergeler 2019 sonundan itibaren ısınır, işlemler
 01.01.2020'den itibaren açılır. Sinyal bar kapanışında, işlem bir sonraki bar açılışında.
-Sermayenin %100'ü, sadece long, her yönde %0.02 komisyon. Komisyon farklı seviyeleri
-(%0.05, %0.1) de tam olarak yeniden test edilir, formülle dönüştürülmez.
+Sermayenin %100'ü, sadece long, her yönde %0.02 komisyon (tek senaryo).
 
 ---
 

@@ -19,7 +19,7 @@ Test kuralları (önceki testle aynı):
 
 Çalıştırma:
     python ideal_test.py
-    python ideal_test.py --veri ../data/ideal --komisyon 0.02 --baslangic 2020-01-01
+    python ideal_test.py --veri ../data/ideal --baslangic 2020-01-01
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ from trend_master import backtest, load_csv, resample_session, trend_master
 ROOT = Path(__file__).resolve().parent.parent
 PERIYOTLAR = [30, 60, 90, 120, 180, 240]
 CAPITAL = 100_000.0
+KOMISYON = 0.02          # her yön %0.02 (onbinde 2), kullanıcının gerçek komisyonu
 
 
 # ----------------------------------------------------------------------
@@ -54,33 +55,29 @@ def periyot_verisi(klasor: Path, sembol: str, periyot: int) -> tuple[pd.DataFram
 # ----------------------------------------------------------------------
 # Tek hisse x tek periyot testi
 # ----------------------------------------------------------------------
-def test_et(df: pd.DataFrame, baslangic: pd.Timestamp, komisyonlar: list[float]) -> dict:
+def test_et(df: pd.DataFrame, baslangic: pd.Timestamp) -> dict:
     sig = trend_master(df)                                  # göstergeler tüm veride
     sig = sig[sig["time"] >= baslangic].reset_index(drop=True)   # işlemler başlangıçtan
-    sonuc = {"bar": len(sig), "ilk_bar": sig["time"].iloc[0], "son_bar": sig["time"].iloc[-1]}
-
-    for k in komisyonlar:
-        r = backtest(sig, capital=CAPITAL, commission=k / 100)
-        sonuc[f"getiri_%_k{k}"] = 100 * (r.net_profit + r.open_pl) / CAPITAL
-        if k == komisyonlar[0]:                             # ana komisyon: ayrıntılı metrikler
-            kapali = [t.pnl for t in r.trades if t.pnl is not None]
-            kazanc = sum(p for p in kapali if p > 0)
-            kayip = -sum(p for p in kapali if p <= 0)
-            sonuc.update({
-                "islem": len(kapali),
-                "kazanma_%": 100 * np.mean([p > 0 for p in kapali]) if kapali else np.nan,
-                "kar_faktoru": kazanc / kayip if kayip else np.nan,
-                "max_dusus_%": 100 * r.max_drawdown,
-                "al_tut_%": 100 * r.buy_hold,
-            })
-    return sonuc
+    r = backtest(sig, capital=CAPITAL, commission=KOMISYON / 100)
+    kapali = [t.pnl for t in r.trades if t.pnl is not None]
+    kazanc = sum(p for p in kapali if p > 0)
+    kayip = -sum(p for p in kapali if p <= 0)
+    return {
+        "bar": len(sig), "ilk_bar": sig["time"].iloc[0], "son_bar": sig["time"].iloc[-1],
+        "getiri_%": 100 * (r.net_profit + r.open_pl) / CAPITAL,
+        "islem": len(kapali),
+        "kazanma_%": 100 * np.mean([p > 0 for p in kapali]) if kapali else np.nan,
+        "kar_faktoru": kazanc / kayip if kayip else np.nan,
+        "max_dusus_%": 100 * r.max_drawdown,
+        "al_tut_%": 100 * r.buy_hold,
+    }
 
 
 # ----------------------------------------------------------------------
 # Özet
 # ----------------------------------------------------------------------
-def ozetle(df: pd.DataFrame, ana: float, komisyonlar: list[float]) -> pd.DataFrame:
-    g_col = f"getiri_%_k{ana}"
+def ozetle(df: pd.DataFrame) -> pd.DataFrame:
+    g_col = "getiri_%"
     df = df.copy()
     yil = (df["son_bar"] - df["ilk_bar"]).dt.days / 365.25
     df["yillik_%"] = 100 * ((1 + df[g_col] / 100) ** (1 / yil) - 1)
@@ -89,8 +86,6 @@ def ozetle(df: pd.DataFrame, ana: float, komisyonlar: list[float]) -> pd.DataFra
 
     g = df.groupby("periyot")
     ozet = pd.DataFrame({"esit_agirlik_portfoy_%": g[g_col].mean()})
-    for k in komisyonlar[1:]:
-        ozet[f"esit_agirlik_%_kom{k}"] = g[f"getiri_%_k{k}"].mean()
     ozet["medyan_getiri_%"] = g[g_col].median()
     ozet["medyan_yillik_%"] = g["yillik_%"].median()
     ozet["en_iyi_oldugu_hisse"] = en_iyi
@@ -110,13 +105,11 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Trend Master 60 - İdeal verisiyle periyot testi")
     ap.add_argument("--veri", default=str(ROOT / "data" / "ideal"), help="İdeal CSV klasörü")
     ap.add_argument("--cikti", default=str(ROOT / "results" / "ideal"), help="Sonuç klasörü")
-    ap.add_argument("--komisyon", type=float, default=0.02, help="Her yön komisyon %% (varsayılan 0.02)")
     ap.add_argument("--baslangic", default="2020-01-01")
     a = ap.parse_args()
 
     klasor, cikti = Path(a.veri), Path(a.cikti)
     cikti.mkdir(parents=True, exist_ok=True)
-    komisyonlar = [a.komisyon] + [k for k in (0.05, 0.1) if k != a.komisyon]
     semboller = sorted({f.stem.rsplit("_", 1)[0] for f in klasor.glob("*_*.csv")})
     if not semboller:
         raise SystemExit(f"{klasor} içinde SEMBOL_PERIYOT.csv dosyası yok. Önce İdeal'den aktarın.")
@@ -131,13 +124,12 @@ def main() -> None:
                 continue
             bas = pd.Timestamp(a.baslangic, tz=df["time"].dt.tz)
             satirlar.append({"sembol": sembol, "periyot": p, "kaynak": kaynak,
-                             **test_et(df, bas, komisyonlar)})
+                             **test_et(df, bas)})
         print(f"  {sembol} tamam")
 
     sonuc = pd.DataFrame(satirlar)
-    ozet = ozetle(sonuc, a.komisyon, komisyonlar)
-    g_col = f"getiri_%_k{a.komisyon}"
-    pivot = sonuc.pivot(index="sembol", columns="periyot", values=g_col).round(0)
+    ozet = ozetle(sonuc)
+    pivot = sonuc.pivot(index="sembol", columns="periyot", values="getiri_%").round(0)
     pivot["en_iyi_periyot"] = pivot.idxmax(axis=1)
 
     sonuc.assign(ilk_bar=sonuc["ilk_bar"].dt.strftime("%Y-%m-%d %H:%M"),
@@ -151,7 +143,7 @@ def main() -> None:
     print(f"\n=== VERİ: {len(semboller)} hisse, {sonuc['ilk_bar'].min():%Y-%m-%d} -> {sonuc['son_bar'].max():%Y-%m-%d} ===")
     print(pd.DataFrame(kaynaklar).pivot(index="sembol", columns="periyot", values="kaynak")
           .apply(pd.Series.value_counts).fillna(0).astype(int).to_string())
-    print(f"\n=== PERİYOT ÖZETİ (sadece long, komisyon %{a.komisyon} / yön) ===")
+    print(f"\n=== PERİYOT ÖZETİ (sadece long, komisyon %{KOMISYON} / yön) ===")
     print(ozet.T.to_string())
     print("\n=== HİSSE x PERİYOT TOPLAM GETİRİ % ===")
     print(pivot.to_string())

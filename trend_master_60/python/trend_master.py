@@ -36,19 +36,32 @@ import pandas as pd
 # 1) VERİ OKUMA
 # ----------------------------------------------------------------------
 def load_csv(path: str) -> pd.DataFrame:
-    """CSV'yi okur, sütun adlarını küçük harfe çevirir, zamana göre sıralar."""
-    df = pd.read_csv(path)
+    """
+    CSV'yi okur, sütun adlarını küçük harfe çevirir, zamana göre sıralar.
+    İdeal / Excel dışa aktarımlarındaki farklılıkları tolere eder:
+      - ayırıcı "," veya ";"  (sep=None: pandas kendisi bulur)
+      - ondalık "15,08" (Türkçe) veya "15.08"
+      - tarih "2020-01-02 10:00" veya "02.01.2020 10:00"
+    """
+    df = pd.read_csv(path, sep=None, engine="python")
     df.columns = [c.strip().lower() for c in df.columns]
     # Türkçe sütun adları gelirse (İdeal dışa aktarımı) İngilizceye çevir
-    tr = {"tarih": "time", "acilis": "open", "açılış": "open", "yuksek": "high",
+    tr = {"tarih": "time", "date": "time", "acilis": "open", "açılış": "open", "yuksek": "high",
           "yüksek": "high", "dusuk": "low", "düşük": "low", "kapanis": "close",
           "kapanış": "close", "hacim": "volume"}
     df = df.rename(columns={k: v for k, v in tr.items() if k in df.columns})
 
-    if np.issubdtype(df["time"].dtype, np.number):
+    for col in ["open", "high", "low", "close"]:
+        if not pd.api.types.is_numeric_dtype(df[col]):    # "15,08" -> 15.08
+            df[col] = pd.to_numeric(df[col].astype(str).str.replace(",", ".", regex=False))
+
+    if pd.api.types.is_numeric_dtype(df["time"]):
         df["time"] = pd.to_datetime(df["time"], unit="s", utc=True)
     else:
-        df["time"] = pd.to_datetime(df["time"], dayfirst=True)
+        try:
+            df["time"] = pd.to_datetime(df["time"], format="ISO8601")    # 2020-01-02 10:00
+        except ValueError:
+            df["time"] = pd.to_datetime(df["time"], dayfirst=True)       # 02.01.2020 10:00
     return df.sort_values("time").reset_index(drop=True)
 
 
@@ -56,7 +69,7 @@ def resample_session(df: pd.DataFrame, factor: int) -> pd.DataFrame:
     """
     Gün içi barları seans başından itibaren 'factor' adet gruplar.
     Örn. 30 dk veriden factor=3 -> 90 dk, factor=4 -> 120 dk.
-    (TradingView standart dışı periyotları da seans başından hizalar.)
+    (Barlar her gün seansın ilk barından itibaren hizalanır.)
     """
     df = df.copy()
     day = df["time"].dt.date
@@ -78,11 +91,12 @@ def atr_wilder(high: pd.Series, low: pd.Series, close: pd.Series, length: int) -
     tr = pd.concat([high - low, (high - prev_close).abs(), (low - prev_close).abs()], axis=1).max(axis=1)
     tr.iloc[0] = high.iloc[0] - low.iloc[0]
 
-    atr = np.full(len(tr), np.nan)
-    if len(tr) >= length:
-        atr[length - 1] = tr.iloc[:length].mean()          # ilk değer: basit ortalama
-        for i in range(length, len(tr)):                    # sonrası: Wilder yumuşatma
-            atr[i] = (atr[i - 1] * (length - 1) + tr.iloc[i]) / length
+    t = tr.to_numpy()                                       # numpy dizisi: döngüde hızlı
+    atr = np.full(len(t), np.nan)
+    if len(t) >= length:
+        atr[length - 1] = t[:length].mean()                 # ilk değer: basit ortalama
+        for i in range(length, len(t)):                     # sonrası: Wilder yumuşatma
+            atr[i] = (atr[i - 1] * (length - 1) + t[i]) / length
     return pd.Series(atr, index=close.index)
 
 
@@ -115,12 +129,13 @@ def trend_master(df: pd.DataFrame, kama_len: int = 21, atr_len: int = 14, mult: 
     # --- Sinyal mantığı (trendStatus filtresi döngü ister) ---
     cross_up = (close > out["upper"]) & (close.shift(1) <= out["upper"].shift(1))
     cross_dn = (close < out["lower"]) & (close.shift(1) >= out["lower"].shift(1))
+    up_arr, dn_arr = cross_up.to_numpy(), cross_dn.to_numpy()
     buy = np.zeros(len(out), dtype=bool)
     sell = np.zeros(len(out), dtype=bool)
     trend_status = 0
     for i in range(len(out)):
-        b = cross_up.iloc[i] and trend_status != 1
-        s_ = cross_dn.iloc[i] and trend_status != -1
+        b = up_arr[i] and trend_status != 1
+        s_ = dn_arr[i] and trend_status != -1
         if b:
             trend_status = 1
         elif s_:

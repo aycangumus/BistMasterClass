@@ -27,9 +27,10 @@ float Mult       = 2.0f;   // Dinamik Bant Çarpanı
 bool  SadeceLong = true;   // true: AL / F (kapat)   false: AL / SAT (ters işlem)
 
 // --- Fiyat Serileri ---
-var C = Sistem.GrafikFiyatSec("Kapanis");
-var H = Sistem.GrafikFiyatSec("Yuksek");
-var L = Sistem.GrafikFiyatSec("Dusuk");
+var V = Sistem.GrafikVerileri;               // grafikteki barlar (VeriAktar_BIST30.cs ile aynı yöntem)
+var C = Sistem.GrafikFiyatOku(V, "Kapanis");
+var H = Sistem.GrafikFiyatOku(V, "Yuksek");
+var L = Sistem.GrafikFiyatOku(V, "Dusuk");
 
 var Kama = Sistem.Liste(0);
 var Atr  = Sistem.Liste(0);

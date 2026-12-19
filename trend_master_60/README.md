@@ -4,14 +4,37 @@ KAMA (Kaufman Adaptif Ortalama) ve ATR volatilite bantlarına dayanan "Trend Mas
 stratejisinin BIST 30 hisselerinde **30 / 60 / 90 / 120 / 180 / 240 dakikalık** periyotlarda
 2020'den bu yana testi.
 
-> **Durum (19.12.2026):** 30, 60 ve 90 dk testleri **30 hissenin tamamında** bitti.
-> 120 ve 180 dk testleri yalnızca 4-6 hissede yapılabildi, 240 dk testi henüz yapılmadı.
-> Sebep: TradingView bağlantısının günlük çağrı kotası doldu. Eksik periyotları sizin
-> de çalıştırabilmeniz için adımlar aşağıda: [Eksik periyotları kendiniz çalıştırın](#eksik-periyotları-kendiniz-çalıştırın).
+> **Önemli (19.12.2026):** Bundan sonra **sadece İdeal verisi** kullanılacak.
+> Aşağıdaki Bölüm 1-2'deki sonuçlar TradingView verisiyle elde edildi. Bunlar karar için
+> kullanılmayacak; İdeal verisi gelince aşağıdaki Bölüm 0'daki yöntemle yenilenecek.
 
 ---
 
-## 1. Sonuç
+## 0. İdeal verisiyle test
+
+1. **Veriyi İdeal'den aktarın:** İdeal > Sistem Editörü > Yeni Sistem'e
+   `ideal/VeriAktar_BIST30.cs` kodunu yapıştırın ve herhangi bir grafiğe bir kez ekleyin.
+   30 hissenin 30/60/90/120/180/240 dk verisi `C:\iDeal\Aktarim\` klasörüne
+   `THYAO_30.csv` gibi dosyalar olarak yazılır. `_aktarim_log.txt` dosyası her dosyanın
+   bar sayısını ve tarih aralığını gösterir. İdeal'in desteklemediği periyotlar
+   (örn. 90/180 dk) sorun değil, Python bunları 30 dk veriden üretir.
+2. **CSV'leri depoya koyun:** `trend_master_60/data/ideal/` klasörüne.
+3. **Testi çalıştırın:**
+   ```bash
+   python python/ideal_test.py                    # komisyon %0.02, başlangıç 2020-01-01
+   python python/ideal_test.py --komisyon 0.05    # başka komisyonla
+   ```
+   Sonuçlar `results/ideal/` klasörüne yazılır: `periyot_ozet.csv`, `tum_sonuclar.csv`,
+   `hisse_bazinda_en_iyi.csv` ve `veri_kaynaklari.csv` (hangi periyot İdeal'den, hangisi 30 dk'dan).
+
+Test kuralları önceki testle aynı: göstergeler 2019 sonundan itibaren ısınır, işlemler
+01.01.2020'den itibaren açılır. Sinyal bar kapanışında, işlem bir sonraki bar açılışında.
+Sermayenin %100'ü, sadece long, her yönde %0.02 komisyon. Komisyon farklı seviyeleri
+(%0.05, %0.1) de tam olarak yeniden test edilir, formülle dönüştürülmez.
+
+---
+
+## 1. Eski sonuç (TradingView verisi, kullanılmayacak)
 
 **Test koşulları:** BIST 30 (Ekim-Aralık 2026 bileşimi), 02.01.2020 - 16.12.2026,
 başlangıç 100.000 TL, her işlemde sermayenin %100'ü, **sadece long** (AL sinyalinde girilir,
@@ -89,7 +112,7 @@ güçlü olduğu hisseler. 30 hissenin tamamında 30 dk önde.)
 
 ---
 
-## 2. Yöntem ve doğrulama
+## 2. Eski yöntem ve doğrulama (TradingView verisi)
 
 TradingView bağlantısının günlük kotası 180 ayrı backtest'e (30 hisse x 6 periyot)
 yetmediği için iki yol birlikte kullanıldı:
@@ -132,45 +155,31 @@ yetmediği için iki yol birlikte kullanıldı:
 | Dosya | Açıklama |
 |---|---|
 | `ideal/TrendMaster60_Sistem.cs` | **İdeal** sistem kodu (C#). AL / F (kapat), isteğe bağlı AL / SAT |
+| `ideal/VeriAktar_BIST30.cs` | **İdeal** veri aktarımı: 30 hisse x 6 periyot -> CSV |
+| `python/ideal_test.py` | İdeal CSV'leriyle 6 periyot testi ve karşılaştırma |
+| `data/ideal/` | İdeal'den aktarılan CSV'ler (siz koyacaksınız) |
+| `results/ideal/` | İdeal verisiyle test sonuçları |
 | `pine/TrendMaster60_Indicator.pine` | Orijinal gösterge (değiştirilmedi) |
 | `pine/TrendMaster60_Strategy.pine` | Test için strateji sürümü (Strategy Tester'da çalışır) |
-| `pine/TrendMaster60_BIST30_TopluTest.pine` | 30 hisseyi tek çalıştırmada test eden script |
 | `python/trend_master.py` | Python gösterge + backtest motoru (Pine ile satır satır eşleşir) |
-| `python/analyze_results.py` | Sonuçları periyot bazında özetler |
-| `results/periyot_ozet.csv` | Periyot özet tablosu |
-| `results/bist30_tum_sonuclar.csv` | 30 hisse x periyot, tüm metrikler |
-| `results/hisse_bazinda_en_iyi.csv` | Her hissenin en iyi periyodu |
-| `results/raw/*.csv` | TradingView strateji motorunun ham sonuçları |
-| `results/bulk/tf_*.txt` | Toplu testin ham çıktısı |
+| `results/*.csv`, `results/raw/`, `results/bulk/` | Eski TradingView tabanlı sonuçlar (kullanılmayacak) |
+| `pine/TrendMaster60_BIST30_TopluTest.pine`, `python/analyze_results.py` | Eski TradingView toplu testi ve analizi |
 
 ### İdeal'de çalıştırma
 1. İdeal > Sistem Editörü > Yeni Sistem: `ideal/TrendMaster60_Sistem.cs` içeriğini yapıştırın.
 2. Grafikte periyodu seçin (30 / 60 / 90 / 120 / 180 / 240 dk) ve Sistem Test ekranında
-   01.01.2020 - bugün aralığını, %0.05 komisyonla test edin.
+   01.01.2020 - bugün aralığını, %0.02 komisyonla test edin.
 3. Not: Kod burada İdeal'de derlenemedi (İdeal bir Windows masaüstü uygulaması).
-   Mantık, test edilen Pine kodu ile aynı. `Sistem.GrafikFiyatSec`, `Sistem.Liste`,
+   Mantık, Pine ve Python kodu ile aynı. `Sistem.GrafikFiyatOku`, `Sistem.Liste`,
    `Sistem.Yon` ve `Sistem.Cizgiler` isimleri sürümünüzde farklıysa yalnızca o satırları
    uyarlamanız yeterli.
 
 ### Python ile çalıştırma
 ```bash
 pip install pandas numpy
-python python/trend_master.py THYAO_60.csv            # TradingView/İdeal'den dışa aktarılan CSV
-python python/trend_master.py THYAO_30.csv --resample 3 --trades   # 30 dk -> 90 dk
-python python/analyze_results.py                      # özetler, %0.02 komisyonla
-python python/analyze_results.py --komisyon 0.05      # başka bir komisyonla
+python python/ideal_test.py                                         # 30 hisse x 6 periyot (İdeal verisi)
+python python/trend_master.py data/ideal/THYAO_60.csv                # tek hisse, tek periyot
+python python/trend_master.py data/ideal/THYAO_30.csv --resample 3 --trades   # 30 dk -> 90 dk, işlem listesi
 ```
-
-### Eksik periyotları kendiniz çalıştırın
-1. TradingView > Pine Editor: `pine/TrendMaster60_BIST30_TopluTest.pine` içeriğini yapıştırıp grafiğe ekleyin
-   (grafik sembolü herhangi bir BIST hissesi olabilir, örn. THYAO).
-2. Grafik periyodunu **2s / 3s / 4s** yapın.
-3. Strateji Test Cihazı'nda **Deep Backtesting**'i açın, 01.01.2020 - 18.12.2026 aralığını seçin.
-4. "İşlem Listesi"nde 30 rapor işlemi görünür. Giriş yorumu
-   `SEMBOL|net_kar|açık_poz_kar|işlem|kazanan|max_düşüş`, çıkış yorumu ise
-   `brüt_kar|brüt_zarar|ilk_fiyat|son_fiyat|başlangıç`. Her satırı `|` ile birleştirip
-   `results/bulk/tf_120.txt` gibi bir dosyaya yazın. Script varsayılan olarak %0.02
-   komisyon kullanır; dosyanın ilk satırına `# komisyon=0.02` ekleyin.
-   Sonra `python python/analyze_results.py` çalıştırın.
 
 *Bu çalışma yatırım tavsiyesi değildir. Geçmiş performans gelecekteki sonuçları garanti etmez.*

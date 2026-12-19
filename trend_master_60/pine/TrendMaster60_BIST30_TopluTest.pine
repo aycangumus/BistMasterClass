@@ -5,7 +5,7 @@
 //  Neden var? TradingView MCP'nin günlük çağrı kotası 180 ayrı backtest'e
 //  yetmiyor. Bu script, aynı stratejiyi request.security ile 30 hissenin
 //  her birinde kendi verisi üzerinde simüle eder (sinyal = bar kapanışı,
-//  işlem = sonraki bar açılışı, %100 sermaye, %0.05 komisyon, sadece long)
+//  işlem = sonraki bar açılışı, %100 sermaye, %0.02 komisyon, sadece long)
 //  ve sonuçları "rapor işlemlerinin" yorum (comment) alanına yazar.
 //
 //  Grafik sembolü önemsizdir (BIST:THYAO kullanıldı); periyodu test
@@ -19,7 +19,7 @@ strategy("TM60 BIST30 Toplu Test", overlay=true, initial_capital=100000, pyramid
 kamaLen = input.int(21, "Hassasiyet")
 atrLen  = input.int(14, "Volatilite Periyodu")
 mult    = input.float(2.0, "Dinamik Bant Çarpanı")
-commPct = input.float(0.05, "Komisyon % (her yön)")
+commPct = input.float(0.02, "Komisyon % (her yön)")
 cutoff  = timestamp("UTC", 2026, 12, 17, 0, 0)   // test bitişi: bu andan önceki barlar
 
 CAP = 100000.0

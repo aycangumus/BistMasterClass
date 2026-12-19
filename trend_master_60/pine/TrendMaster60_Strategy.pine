@@ -1,5 +1,5 @@
 //@version=5
-strategy("Trend Master 60 - Strateji", overlay=true, initial_capital=100000, default_qty_type=strategy.percent_of_equity, default_qty_value=100, commission_type=strategy.commission.percent, commission_value=0.05, margin_long=0, margin_short=0)
+strategy("Trend Master 60 - Strateji", overlay=true, initial_capital=100000, default_qty_type=strategy.percent_of_equity, default_qty_value=100, commission_type=strategy.commission.percent, commission_value=0.02, margin_long=0, margin_short=0)
 
 kamaLen  = input.int(21, "Hassasiyet")
 atrLen   = input.int(14, "Volatilite Periyodu")

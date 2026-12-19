@@ -12,7 +12,7 @@
 //    1) İdeal > Sistem Editörü > Yeni Sistem, bu kodu yapıştırın.
 //    2) Grafik periyodunu seçin (30 / 60 / 90 / 120 / 180 / 240 dk).
 //    3) Sistem Test ekranında tarih aralığı 01.01.2020 - bugün,
-//       komisyon %0.05 (onbinde 5) ile test edin.
+//       komisyon %0.02 (onbinde 2, her yön) ile test edin.
 //
 //  NOT: SadeceLong = true iken SAT sinyalinde pozisyon kapatılır ("F"),
 //       açığa satış yapılmaz (BIST spot piyasa için gerçekçi olan budur).

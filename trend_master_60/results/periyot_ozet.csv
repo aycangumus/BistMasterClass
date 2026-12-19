@@ -1,4 +1,4 @@
-tf_min,esit_agirlik_portfoy_%,medyan_getiri_%,medyan_yillik_%,kom_%0.1_esit_agirlik_%,kom_%0.2_esit_agirlik_%,medyan_al_tut_%,medyan_al_tut_farki_%,al_tutu_gecen_hisse,en_iyi_oldugu_hisse,ortalama_sira,medyan_max_dusus_%,medyan_kazanma_%,medyan_kar_faktoru,ortalama_islem,hisse_sayisi
-30,1155.33,939.84,41.17,876.42,490.88,851.33,-0.46,15,9,1.97,36.97,44.38,1.43,251.8,30
-60,1013.47,948.39,41.57,859.5,612.53,851.33,-66.47,13,11,1.97,35.71,45.22,1.52,149.17,30
-90,1009.95,746.34,35.9,901.63,715.51,851.33,-139.43,12,10,2.07,36.15,46.74,1.61,103.07,30
+tf_min,esit_agirlik_portfoy_%,medyan_getiri_%,medyan_yillik_%,kom_%0.05_esit_agirlik_%,kom_%0.1_esit_agirlik_%,kom_%0.2_esit_agirlik_%,medyan_al_tut_%,medyan_al_tut_farki_%,al_tutu_gecen_hisse,en_iyi_oldugu_hisse,ortalama_sira,medyan_max_dusus_%,medyan_kazanma_%,medyan_kar_faktoru,ortalama_islem,hisse_sayisi
+30,1359.63,1119.31,44.42,1155.33,876.42,490.88,851.33,129.72,15,14,1.67,36.97,44.38,1.43,251.8,30
+60,1117.47,1049.78,43.46,1013.47,859.5,612.53,851.33,11.68,15,10,2.03,35.71,45.22,1.52,149.17,30
+90,1080.44,799.41,37.09,1009.95,901.63,715.51,851.33,-95.63,12,6,2.3,36.15,46.74,1.61,103.07,30

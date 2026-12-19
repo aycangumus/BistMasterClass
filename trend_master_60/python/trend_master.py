@@ -172,13 +172,13 @@ class Result:
         return {k: (float(v) if isinstance(v, np.floating) else v) for k, v in r.items()}
 
 
-def backtest(df: pd.DataFrame, capital: float = 100_000.0, commission: float = 0.0005,
+def backtest(df: pd.DataFrame, capital: float = 100_000.0, commission: float = 0.0002,
              long_only: bool = True) -> Result:
     """
     TradingView strateji test motorunun sadeleştirilmiş kopyası:
       - Sinyal bar KAPANIŞINDA oluşur, emir bir sonraki barın AÇILIŞINDA dolar.
       - Pozisyon büyüklüğü: özsermayenin %100'ü (lot = taban(özsermaye / kapanış)).
-      - Komisyon: giriş ve çıkışta ayrı ayrı (varsayılan %0.05 = onbinde 5).
+      - Komisyon: giriş ve çıkışta ayrı ayrı (varsayılan %0.02 = onbinde 2).
       - long_only=True: SAT sinyalinde pozisyon kapatılır, açığa satış yok.
     """
     if not long_only:
@@ -239,7 +239,7 @@ def main() -> None:
     p.add_argument("csv", help="OHLC verisi (time,open,high,low,close)")
     p.add_argument("--resample", type=int, default=1, help="Barları N'li grupla (30dk*3 = 90dk)")
     p.add_argument("--start", default="2020-01-01", help="Başlangıç tarihi")
-    p.add_argument("--commission", type=float, default=0.05, help="Komisyon %% (her yön)")
+    p.add_argument("--commission", type=float, default=0.02, help="Komisyon %% (her yön)")
     p.add_argument("--trades", action="store_true", help="İşlem listesini yazdır")
     a = p.parse_args()
 

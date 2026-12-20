@@ -4,8 +4,17 @@
 **1 taban, 2 teyit, 1 volatilite filtresi, 1 çıkış, ATR ile stop**. Soru: BIST 30'da 30 dk ve 60 dk'da,
 01.04.2019'dan bugüne, **MAORT60 kadar ya da daha fazla** toplam getiri verir mi?
 
-> **Durum:** Kod hazır ve doğrulandı. **Gerçek sonuç henüz yok.** Proje kuralı gereği yalnız İdeal
-> verisi kullanılıyor ve bu veri dizüstündeki İdeal'de. Bulut oturumu oraya erişemedi.
+> **Sonuç (İdeal, MAORT60'ın kendi motoru, 01.04.2019–18.12.2026):** MAORT60'a **ulaşmıyor**.
+> 216 ayarın hiçbiri +%3.175'i geçmedi.
+>
+> | Sistem | Toplam | En büyük düşüş |
+> |---|---|---|
+> | Kitap ayarı, 30 dk | +%1.036 | −%7,1 |
+> | Kitap ayarı, 60 dk | +%963 | −%10,2 |
+> | 2019–22'de seçilen ayar, 30 dk | +%2.844 | −%19,9 |
+>
+> Seçilen ayar 2023 sonrasında MAORT60 ile başa baş: +%215'e karşı +%220.
+> Ayrıntı: [results/ideal/SONUC.md](results/ideal/SONUC.md).
 
 ## Kurallar
 

@@ -24,6 +24,12 @@ Bu dosya, bu depoda çalışan her Claude oturumunun uyması gereken kullanıcı
   Pine: `ta.vwap(hlc3, timeframe.change("M"))` / `ta.vwap(hlc3, timeframe.change("W"))`.
   Python: `trend_master.aort(df, "M")` / `aort(df, "W")`.
 
+- **MAORT60** (kullanıcı bazen "MAaort60" yazar): kullanıcının canlı İdeal robotu, BIST30, 60 dk,
+  M_AORT tabanlı (XU100, BIST30 üyelik, açılış, günlük −%3 kapıları). Trend Master 60 + m_aort
+  filtresiyle AYNI ŞEY DEĞİL. Kodu ve verisi dizüstünde (`Ideal/maort60_egri.py`, iDeal ChartData);
+  bu depoda yok. Ölçülmüş sonuç 01.04.2019–18.12.2026: +%3.175, yıllık %57,7, dd −%12,4
+  (kaynak: dizüstü oturumu "MaOrt60 ve Bist30Hedge", 20.12.2026). Kıyaslar `yedi_gosterge/` altında.
+
 ## Kullanıcı
 - Pine Script ile kod yazıyor, Python öğreniyor. Python kodlarını Türkçe açıklamalı
   ve mümkünse Pine karşılıklarıyla yaz.

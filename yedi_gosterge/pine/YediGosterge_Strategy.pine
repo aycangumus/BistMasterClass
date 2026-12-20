@@ -1,0 +1,79 @@
+//@version=5
+// Yedi Gösterge Botu (7 indikatör) — BIST spot, sadece long
+// Python karşılığı: yedi_gosterge/python/yedi_gosterge.py (backtest7) — kurallar birebir aynı.
+//   01 McGinley Dynamic  TABAN       : close > md ve md yükseliyor
+//   02 ATR               STOP        : ilk stop = sinyal kapanışı - 1.5 x ATR
+//   03 ADX               TREND GÜCÜ  : ADX < 25 ise işlem yok
+//   04 Supertrend        YÖN TEYİDİ  : Supertrend yukarı
+//   05 RSI               MOMENTUM    : RSI > 50
+//   06 BB genişliği      VOLATİLİTE  : bant genişliği artıyor
+//   07 Donchian          ÇIKIŞ       : son 20 barın en düşüğü kırılırsa çık (iz süren stop)
+// Komisyon sabit onbinde 2 (her yön %0.02). Not: proje kuralı gereği backtest İdeal verisiyle yapılır;
+// bu dosya grafikte görmek / karşılaştırmak içindir.
+strategy("Yedi Gösterge Botu", overlay=true, initial_capital=100000,
+     default_qty_type=strategy.percent_of_equity, default_qty_value=100,
+     commission_type=strategy.commission.percent, commission_value=0.02, margin_long=0)
+
+grp1 = "01 McGinley (taban)"
+mdLen   = input.int(14, "Uzunluk", minval=1, group=grp1)
+mdK     = input.float(0.6, "Sabit k", step=0.1, group=grp1)
+grp2 = "02 ATR (stop)"
+atrLen  = input.int(14, "ATR uzunluğu", minval=1, group=grp2)
+atrStop = input.float(1.5, "Stop = ATR x", step=0.1, group=grp2)
+grp3 = "03 ADX (trend gücü)"
+adxLen  = input.int(14, "ADX uzunluğu", minval=1, group=grp3)
+adxMin  = input.float(25, "ADX en az (0 = kapalı)", group=grp3)
+grp4 = "04 Supertrend (yön)"
+stAtr   = input.int(10, "ATR uzunluğu", minval=1, group=grp4)
+stFak   = input.float(3.0, "Çarpan", step=0.1, group=grp4)
+grp5 = "05 RSI (momentum)"
+rsiLen  = input.int(14, "RSI uzunluğu", minval=1, group=grp5)
+rsiMin  = input.float(50, "RSI üstünde (0 = kapalı)", group=grp5)
+grp6 = "06 Bollinger genişliği (volatilite)"
+bbLen   = input.int(20, "BB uzunluğu", minval=2, group=grp6)
+bbMult  = input.float(2.0, "BB çarpanı", step=0.1, group=grp6)
+bbwMod  = input.string("artan", "Filtre", options=["artan", "kapali"], group=grp6)
+grp7 = "07 Donchian (çıkış)"
+donLen  = input.int(20, "Donchian uzunluğu", minval=1, group=grp7)
+tabanCikis = input.bool(false, "Ek: kapanış McGinley altına inerse de çık", group=grp7)
+
+// 01 McGinley Dynamic
+float md = na
+md := na(md[1]) ? close : md[1] + (close - md[1]) / (mdK * mdLen * math.pow(close / md[1], 4))
+// 02 ATR
+atrV = ta.atr(atrLen)
+// 03 ADX
+[diArti, diEksi, adxV] = ta.dmi(adxLen, adxLen)
+// 04 Supertrend (yön < 0 = yukarı)
+[stCizgi, stYon] = ta.supertrend(stFak, stAtr)
+// 05 RSI
+rsiV = ta.rsi(close, rsiLen)
+// 06 Bollinger genişliği
+[bbOrta, bbUst, bbAlt] = ta.bb(close, bbLen, bbMult)
+bbw = (bbUst - bbAlt) / bbOrta
+// 07 Donchian alt bandı
+donAlt = ta.lowest(low, donLen)
+
+longOK = close > md and md > md[1]
+     and (adxMin <= 0 or adxV >= adxMin)
+     and stYon < 0
+     and (rsiMin <= 0 or rsiV > rsiMin)
+     and (bbwMod == "kapali" or bbw > bbw[1] * (1 + 1e-6))
+     and not na(atrV)
+
+var float ilkStop = na
+if longOK and strategy.position_size == 0
+    ilkStop := close - atrStop * atrV
+    strategy.entry("AL", strategy.long)                                 // sonraki bar açılışında
+    strategy.exit("STOP", "AL", stop=math.max(ilkStop, donAlt))          // giriş barında da aktif
+else if strategy.position_size > 0
+    strategy.exit("STOP", "AL", stop=math.max(ilkStop, donAlt))          // iz süren: ATR stop / Donchian
+    if tabanCikis and close < md
+        strategy.close("AL", comment="taban")
+
+plot(md, "McGinley", color=color.new(color.blue, 0), linewidth=2)
+plot(stCizgi, "Supertrend", color=stYon < 0 ? color.new(color.teal, 40) : color.new(color.red, 40))
+plot(donAlt, "Donchian alt", color=color.new(color.gray, 50))
+plot(strategy.position_size > 0 ? math.max(ilkStop, donAlt[1]) : na, "Aktif stop",
+     color=color.new(color.orange, 0), style=plot.style_linebr)
+bgcolor(longOK and strategy.position_size == 0 ? color.new(color.green, 92) : na)

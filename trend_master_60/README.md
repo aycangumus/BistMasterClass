@@ -36,7 +36,7 @@ dosyasında: her periyotta üç seçeneğin getirisi, düşüşü, işlem sayıs
 getiriyi artırdığı. AORT için CSV'lerde `lot` ve/veya `hacim` sütunu gerekir
 (güncel `VeriAktar_BIST30.cs` bunları yazar).
 
-Test kuralları: göstergeler 2019 sonundan itibaren ısınır, işlemler
+Test kuralları: veri 01.10.2018'den aktarılır (yedi_gosterge kıyası 01.04.2019'dan başlar); göstergeler ısınır, işlemler
 01.01.2020'den itibaren açılır. Sinyal bar kapanışında, işlem bir sonraki bar açılışında.
 Sermayenin %100'ü, sadece long, komisyon her yönde %0.02 (sabit, kodda değiştirilemez).
 

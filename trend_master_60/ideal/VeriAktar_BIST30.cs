@@ -29,7 +29,7 @@
 // =====================================================================
 
 string Klasor = "C:\\iDeal\\Aktarim\\";
-DateTime IlkTarih = new DateTime(2019, 10, 1);   // 2020 başı için ~3 ay ısınma payı
+DateTime IlkTarih = new DateTime(2018, 10, 1);   // 01.04.2019 başlangıcı için ~6 ay ısınma payı (yedi_gosterge kıyası)
 
 string[] Semboller = { "AEFES", "AKBNK", "ASELS", "ASTOR", "BIMAS", "EKGYO", "ENKAI", "EREGL",
                        "FROTO", "GARAN", "GUBRF", "ISCTR", "KCHOL", "KRDMD", "MGROS", "PETKM",
